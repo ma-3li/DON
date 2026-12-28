@@ -10,6 +10,39 @@ jobs:
       - run: sed -i "s/jvmTarget '17'/jvmTarget = '17'/" app/build.gradle
       - run: |
           sed -i 's/e\.takeLast(150)/(e.lines().firstOrNull { l -> l.startsWith("ERROR") } ?: e).take(300)/' app/src/main/java/app/sahb/App.kt
+      - run: |
+          python3 - <<'PY'
+          def patch(path, anchor, new):
+              s = open(path, encoding='utf-8').read()
+              assert anchor in s, anchor
+              open(path, 'w', encoding='utf-8').write(s.replace(anchor, new + anchor, 1))
+          kt = 'app/src/main/java/app/sahb/App.kt'
+          patch(kt, 'r.addOption("--no-playlist")', r'''val ig = File(filesDir, "ig.txt")
+                  if ("instagram.com" in url && ig.exists()) r.addOption("--cookies", ig.path)
+                  ''')
+          patch(kt, '@JavascriptInterface fun hide()', r'''@JavascriptInterface fun insta() = runOnUiThread {
+                val d = Dialog(this@MainActivity, android.R.style.Theme_DeviceDefault_NoActionBar)
+                val w = WebView(this@MainActivity)
+                w.settings.javaScriptEnabled = true
+                w.settings.domStorageEnabled = true
+                w.webViewClient = object : WebViewClient() {
+                  override fun doUpdateVisitedHistory(v: WebView?, u: String?, reload: Boolean) {
+                    val all = CookieManager.getInstance().getCookie("https://www.instagram.com") ?: return
+                    if ("sessionid=" !in all || !d.isShowing) return
+                    File(filesDir, "ig.txt").writeText("# Netscape HTTP Cookie File\n" + all.split("; ").joinToString("") {
+                      ".instagram.com\tTRUE\t/\tTRUE\t2147483647\t" + it.substringBefore("=") + "\t" + it.substringAfter("=") + "\n" })
+                    Toast.makeText(this@MainActivity, "تم تسجيل الدخول", Toast.LENGTH_LONG).show()
+                    d.dismiss()
+                  }
+                }
+                d.setContentView(w)
+                d.show()
+                w.loadUrl("https://www.instagram.com/accounts/login/")
+              }
+              ''')
+          patch('app/src/main/assets/index.html', '<div class="card" id="s">',
+                '<div class="card"><button onclick="app.insta()">سجّل دخول انستجرام</button></div>\n')
+          PY
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: 17}
       - uses: gradle/actions/setup-gradle@v4
