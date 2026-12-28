@@ -8,6 +8,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: unzip -o sahb.zip -x '.github/*'
       - run: sed -i "s/jvmTarget '17'/jvmTarget = '17'/" app/build.gradle
+      - run: |
+          sed -i 's/e\.takeLast(150)/(e.lines().firstOrNull { l -> l.startsWith("ERROR") } ?: e).take(300)/' app/src/main/java/app/sahb/App.kt
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: 17}
       - uses: gradle/actions/setup-gradle@v4
